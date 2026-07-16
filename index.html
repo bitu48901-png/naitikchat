@@ -1,1462 +1,1141 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NAITIK KA · Music Player</title>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@300;400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --bg:           #07070f;
-      --surface:      #0d0d1c;
-      --surface-2:    #13132a;
-      --surface-3:    #1a1a30;
-      --border:       rgba(255,255,255,0.05);
-      --border-h:     rgba(255,255,255,0.11);
-      --gold:         #d4a843;
-      --gold-dim:     rgba(212,168,67,0.12);
-      --gold-glow:    rgba(212,168,67,0.28);
-      --gold-deep:    #a07828;
-      --text:         #e4e0d8;
-      --text-mid:     #ada9b8;
-      --text-muted:   #635e72;
-      --danger:       #e05c5c;
-      --r:            14px;
-    }
-
-    html, body { height: 100%; overflow: hidden; }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Outfit', sans-serif;
-      font-weight: 300;
-    }
-
-    /* Ambient background */
-    body::before {
-      content: '';
-      position: fixed; inset: 0;
-      background:
-        radial-gradient(ellipse 70% 55% at 15%  8%, rgba(123,95,160,0.07) 0%, transparent 60%),
-        radial-gradient(ellipse 50% 40% at 85% 92%, rgba(212,168,67,0.05) 0%, transparent 55%),
-        radial-gradient(ellipse 30% 30% at 50% 50%, rgba(80,60,120,0.04) 0%, transparent 60%);
-      pointer-events: none; z-index: 0;
-    }
-
-    /* ══════════════════════════════════════════
-       LAYOUT
-    ══════════════════════════════════════════ */
-    .app {
-      position: relative; z-index: 1;
-      display: grid;
-      grid-template-columns: 400px 1fr;
-      height: 100vh;
-    }
-
-    /* ══════════════════════════════════════════
-       LEFT: PLAYER PANEL
-    ══════════════════════════════════════════ */
-    .player-panel {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 36px 28px 28px;
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .player-panel::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(212,168,67,0.04) 0%, transparent 55%);
-      pointer-events: none;
-    }
-
-    /* Wordmark */
-    .wordmark {
-      align-self: flex-start;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 12.5px; font-weight: 400;
-      letter-spacing: 0.42em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 30px;
-    }
-
-    /* ── Vinyl Disc ── */
-    .vinyl-wrapper {
-      position: relative;
-      width: 220px; height: 220px;
-      margin-bottom: 30px;
-      flex-shrink: 0;
-    }
-
-    .vinyl {
-      width: 100%; height: 100%;
-      border-radius: 50%;
-      background:
-        radial-gradient(circle at 48% 48%, #291b09 0%, #1b1425 22%, #0d0b16 40%,
-                        #13102a 58%, #0a0810 75%, #0e0c1e 100%);
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.04), 0 22px 55px rgba(0,0,0,0.85);
-      animation: disc-spin 3.8s linear infinite;
-      animation-play-state: paused;
-      transition: box-shadow 0.5s ease;
-      will-change: transform;
-    }
-
-    .vinyl.spinning {
-      animation-play-state: running;
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.05), 0 22px 55px rgba(0,0,0,0.85),
-                  0 0 55px rgba(212,168,67,0.14);
-    }
-
-    /* Grooves */
-    .vinyl::before {
-      content: '';
-      position: absolute; inset: 12px;
-      border-radius: 50%;
-      background: repeating-radial-gradient(
-        circle at center,
-        transparent 0px, transparent 5px,
-        rgba(255,255,255,0.012) 5px, rgba(255,255,255,0.012) 6px
-      );
-    }
-
-    /* Outer sheen ring */
-    .vinyl::after {
-      content: '';
-      position: absolute; inset: 0;
-      border-radius: 50%;
-      background: conic-gradient(
-        rgba(255,255,255,0.02) 0deg,
-        rgba(255,255,255,0.06) 90deg,
-        rgba(255,255,255,0.01) 180deg,
-        rgba(255,255,255,0.05) 270deg,
-        rgba(255,255,255,0.02) 360deg
-      );
-    }
-
-    /* Center label */
-    .vinyl-center {
-      position: absolute;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      width: 70px; height: 70px;
-      border-radius: 50%;
-      background: linear-gradient(140deg, #d4a843 0%, #a07828 60%, #7a5a1c 100%);
-      display: flex; align-items: center; justify-content: center;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 24px; font-weight: 600;
-      color: #1a1008;
-      box-shadow: 0 2px 14px rgba(0,0,0,0.6), inset 0 1px 2px rgba(255,255,255,0.15);
-      user-select: none;
-      z-index: 2;
-    }
-
-    /* Tonearm needle */
-    .tonearm {
-      position: absolute;
-      top: -8px; right: -18px;
-      width: 76px; height: 110px;
-      transform-origin: 66px 8px;
-      transform: rotate(-28deg);
-      transition: transform 0.9s cubic-bezier(0.34, 1.36, 0.64, 1);
-      pointer-events: none; z-index: 5;
-    }
-
-    .tonearm.engaged { transform: rotate(-9deg); }
-
-    .tonearm-pivot {
-      position: absolute;
-      top: 0; right: 0;
-      width: 14px; height: 14px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #aaa, #666);
-      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
-    }
-
-    .tonearm-body {
-      position: absolute;
-      top: 7px; right: 6px;
-      width: 2.5px; height: 95px;
-      background: linear-gradient(to bottom, #999 0%, #bbb 40%, #777 100%);
-      border-radius: 2px;
-      transform-origin: top center;
-      transform: rotate(-8deg);
-    }
-
-    .tonearm-head {
-      position: absolute;
-      bottom: -5px; right: 2px;
-      width: 9px; height: 9px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 40% 35%, #e0b840, #a07020);
-      box-shadow: 0 0 6px rgba(212,168,67,0.5);
-    }
-
-    @keyframes disc-spin {
-      from { transform: rotate(0deg); }
-      to   { transform: rotate(360deg); }
-    }
-
-    /* ── Track Info ── */
-    .track-info {
-      text-align: center; width: 100%;
-      margin-bottom: 18px;
-    }
-
-    .track-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 21px; font-weight: 600;
-      color: var(--text);
-      margin-bottom: 5px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      line-height: 1.3;
-    }
-
-    .track-meta {
-      font-size: 11.5px; letter-spacing: 0.14em;
-      color: var(--text-muted); text-transform: uppercase;
-    }
-
-    /* ── Visualizer ── */
-    .viz-wrap {
-      width: 100%; height: 44px;
-      margin-bottom: 14px;
-      position: relative;
-    }
-
-    #vizCanvas {
-      width: 100%; height: 100%;
-      display: block;
-    }
-
-    /* ── Progress ── */
-    .progress-section { width: 100%; margin-bottom: 24px; }
-
-    .progress-times {
-      display: flex; justify-content: space-between;
-      margin-bottom: 7px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px; color: var(--text-muted);
-      letter-spacing: 0.05em;
-    }
-
-    .progress-track {
-      width: 100%; height: 3px;
-      background: var(--surface-2);
-      border-radius: 2px;
-      cursor: pointer;
-      position: relative;
-      /* expand click area */
-    }
-
-    .progress-track::before {
-      content: ''; position: absolute;
-      top: -9px; bottom: -9px; left: 0; right: 0;
-    }
-
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--gold), #e8b84b);
-      border-radius: 2px; width: 0%;
-      position: relative;
-      transition: width 0.08s linear;
-    }
-
-    .progress-fill::after {
-      content: '';
-      position: absolute;
-      right: -5px; top: 50%;
-      transform: translateY(-50%);
-      width: 11px; height: 11px;
-      background: #fff;
-      border-radius: 50%;
-      box-shadow: 0 0 0 2px var(--gold), 0 0 10px var(--gold-glow);
-      opacity: 0;
-      transition: opacity 0.18s;
-    }
-
-    .progress-track:hover .progress-fill::after { opacity: 1; }
-
-    /* ── Controls ── */
-    .controls {
-      display: flex; align-items: center;
-      gap: 6px; margin-bottom: 24px;
-    }
-
-    .ctrl {
-      background: none; border: none; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 50%;
-      color: var(--text-muted);
-      transition: color 0.18s, transform 0.18s, background 0.18s;
-      position: relative; flex-shrink: 0;
-      outline: none;
-    }
-
-    .ctrl:focus-visible { box-shadow: 0 0 0 2px var(--gold); }
-
-    .ctrl:hover { color: var(--text); }
-
-    .ctrl.sm { width: 38px; height: 38px; font-size: 13.5px; }
-    .ctrl.md { width: 46px; height: 46px; font-size: 17px; }
-
-    .ctrl.play {
-      width: 62px; height: 62px; font-size: 19px;
-      background: linear-gradient(145deg, var(--gold), var(--gold-deep));
-      color: #0a0812;
-      box-shadow: 0 0 28px rgba(212,168,67,0.22), 0 6px 20px rgba(0,0,0,0.4);
-    }
-
-    .ctrl.play:hover {
-      transform: scale(1.07);
-      box-shadow: 0 0 42px rgba(212,168,67,0.38), 0 8px 24px rgba(0,0,0,0.45);
-    }
-
-    .ctrl.active { color: var(--gold); }
-
-    /* Repeat one badge */
-    .repeat-one-dot {
-      position: absolute; bottom: 6px; left: 50%;
-      transform: translateX(-50%);
-      width: 4px; height: 4px;
-      background: var(--gold); border-radius: 50%;
-      display: none;
-    }
-
-    .ctrl[data-repeat="one"] .repeat-one-dot { display: block; }
-
-    /* ── Volume ── */
-    .volume-row {
-      display: flex; align-items: center;
-      gap: 10px; width: 100%;
-    }
-
-    .ctrl.vol { width: 30px; height: 30px; font-size: 12.5px; color: var(--text-muted); flex-shrink: 0; }
-    .ctrl.vol:hover { color: var(--text-mid); }
-
-    input[type="range"].vol-slider {
-      flex: 1; -webkit-appearance: none; appearance: none;
-      height: 3px; background: var(--surface-2);
-      border-radius: 2px; outline: none; cursor: pointer;
-    }
-
-    input[type="range"].vol-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 12px; height: 12px;
-      background: var(--gold); border-radius: 50%;
-      cursor: pointer;
-      box-shadow: 0 0 6px rgba(212,168,67,0.35);
-    }
-
-    input[type="range"].vol-slider::-moz-range-thumb {
-      width: 12px; height: 12px;
-      background: var(--gold); border-radius: 50%;
-      cursor: pointer; border: none;
-    }
-
-    /* ══════════════════════════════════════════
-       RIGHT: PLAYLIST PANEL
-    ══════════════════════════════════════════ */
-    .playlist-panel {
-      display: flex; flex-direction: column;
-      overflow: hidden; background: var(--bg);
-    }
-
-    .pl-header {
-      padding: 36px 32px 18px;
-      border-bottom: 1px solid var(--border);
-      flex-shrink: 0;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 16px;
-    }
-
-    .pl-header-left { display: flex; flex-direction: column; gap: 3px; }
-
-    .pl-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 18px; font-weight: 400;
-      letter-spacing: 0.04em;
-      color: var(--text-mid);
-    }
-
-    .pl-count {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px; color: var(--text-muted);
-      letter-spacing: 0.1em;
-    }
-
-    .pl-header-actions { display: flex; align-items: center; gap: 8px; }
-
-    .action-btn {
-      display: flex; align-items: center; gap: 7px;
-      padding: 7px 14px;
-      border-radius: 9px;
-      font-family: 'Outfit', sans-serif;
-      font-size: 12.5px; font-weight: 400;
-      cursor: pointer;
-      transition: all 0.18s ease;
-      border: 1px solid;
-      letter-spacing: 0.02em;
-      outline: none;
-    }
-
-    .action-btn:focus-visible { box-shadow: 0 0 0 2px var(--gold); }
-
-    .action-btn.primary {
-      background: var(--gold-dim);
-      border-color: rgba(212,168,67,0.22);
-      color: var(--gold);
-    }
-
-    .action-btn.primary:hover {
-      background: rgba(212,168,67,0.2);
-      border-color: rgba(212,168,67,0.4);
-    }
-
-    .action-btn.ghost {
-      background: transparent;
-      border-color: var(--border-h);
-      color: var(--text-muted);
-    }
-
-    .action-btn.ghost:hover {
-      background: var(--surface-2);
-      color: var(--text-mid);
-      border-color: var(--border-h);
-    }
-
-    /* Playlist list */
-    .pl-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 14px 20px;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255,255,255,0.07) transparent;
-    }
-
-    .pl-list::-webkit-scrollbar { width: 4px; }
-    .pl-list::-webkit-scrollbar-track { background: transparent; }
-    .pl-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 2px; }
-
-    /* Empty state */
-    .empty-state {
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      height: 100%;
-      gap: 12px; text-align: center;
-      padding: 40px 20px;
-    }
-
-    .empty-icon {
-      width: 72px; height: 72px;
-      border-radius: 50%;
-      background: var(--surface-2);
-      border: 1px solid var(--border-h);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 28px; color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-
-    .empty-state h3 {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 19px; font-weight: 400;
-      color: var(--text-mid);
-    }
-
-    .empty-state p {
-      font-size: 12px; line-height: 1.7;
-      color: var(--text-muted); max-width: 240px;
-    }
-
-    .empty-shortcuts {
-      margin-top: 6px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-
-    .empty-shortcuts kbd {
-      display: inline-block;
-      background: var(--surface-2);
-      border: 1px solid var(--border-h);
-      border-radius: 5px;
-      padding: 2px 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px; color: var(--text-muted);
-    }
-
-    .shortcut-row {
-      display: flex; align-items: center; gap: 6px;
-      font-size: 11px; color: var(--text-muted);
-    }
-
-    /* Playlist item */
-    .pl-item {
-      display: flex; align-items: center;
-      gap: 12px; padding: 10px 12px;
-      border-radius: 10px; cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
-      border: 1px solid transparent;
-      margin-bottom: 2px;
-      user-select: none;
-    }
-
-    .pl-item:hover { background: var(--surface-2); border-color: var(--border); }
-
-    .pl-item.active {
-      background: var(--gold-dim);
-      border-color: rgba(212,168,67,0.14);
-    }
-
-    .pl-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px; color: var(--text-muted);
-      width: 22px; text-align: right; flex-shrink: 0;
-    }
-
-    .pl-item.active .pl-num { color: var(--gold); }
-
-    .pl-thumb {
-      width: 34px; height: 34px; border-radius: 7px;
-      background: var(--surface-2);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 11px; color: var(--text-muted);
-      flex-shrink: 0;
-      transition: background 0.15s;
-      border: 1px solid var(--border);
-    }
-
-    .pl-item.active .pl-thumb {
-      background: rgba(212,168,67,0.1);
-      border-color: rgba(212,168,67,0.2);
-      color: var(--gold);
-    }
-
-    .pl-info { flex: 1; overflow: hidden; }
-
-    .pl-name {
-      font-size: 13px; font-weight: 400;
-      color: var(--text);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      line-height: 1.4;
-    }
-
-    .pl-item.active .pl-name { color: var(--gold); }
-
-    .pl-ext {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9.5px; color: var(--text-muted);
-      text-transform: uppercase; letter-spacing: 0.07em;
-    }
-
-    .pl-remove {
-      background: none; border: none;
-      color: var(--text-muted); cursor: pointer;
-      padding: 5px; border-radius: 5px;
-      font-size: 11px;
-      opacity: 0; transition: opacity 0.14s, color 0.14s, background 0.14s;
-      outline: none;
-    }
-
-    .pl-item:hover .pl-remove { opacity: 1; }
-    .pl-remove:hover { color: var(--danger); background: rgba(224,92,92,0.1); }
-
-    /* EQ bars */
-    .eq {
-      display: flex; align-items: flex-end;
-      gap: 2px; height: 13px;
-    }
-
-    .eq span {
-      width: 2px; background: var(--gold);
-      border-radius: 1px;
-      animation: eq-dance 0.75s ease-in-out infinite alternate;
-    }
-
-    .eq span:nth-child(1) { height: 40%; animation-delay: 0s; }
-    .eq span:nth-child(2) { height: 85%; animation-delay: 0.12s; }
-    .eq span:nth-child(3) { height: 60%; animation-delay: 0.06s; }
-    .eq span:nth-child(4) { height: 100%; animation-delay: 0.20s; }
-    .eq span:nth-child(5) { height: 55%; animation-delay: 0.16s; }
-
-    @keyframes eq-dance {
-      from { transform: scaleY(0.25); }
-      to   { transform: scaleY(1); }
-    }
-
-    .eq.paused span { animation-play-state: paused; }
-
-    /* ── Toast ── */
-    .toast {
-      position: fixed; bottom: 22px; left: 50%;
-      transform: translateX(-50%) translateY(80px);
-      background: var(--surface-3);
-      border: 1px solid var(--border-h);
-      color: var(--text-mid);
-      padding: 9px 18px;
-      border-radius: 9px;
-      font-size: 12px; letter-spacing: 0.05em;
-      transition: transform 0.28s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.28s;
-      z-index: 999; pointer-events: none;
-      white-space: nowrap; opacity: 0;
-    }
-
-    .toast.show {
-      transform: translateX(-50%) translateY(0);
-      opacity: 1;
-    }
-
-    /* ── Drop overlay ── */
-    .drop-overlay {
-      position: fixed; inset: 0; z-index: 900;
-      background: rgba(7,7,15,0.88);
-      display: flex; align-items: center; justify-content: center;
-      flex-direction: column; gap: 16px;
-      opacity: 0; pointer-events: none;
-      transition: opacity 0.2s;
-      backdrop-filter: blur(4px);
-    }
-
-    .drop-overlay.visible { opacity: 1; pointer-events: all; }
-
-    .drop-overlay i { font-size: 52px; color: var(--gold); }
-
-    .drop-overlay p {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 24px; color: var(--text-mid);
-    }
-
-    /* ══════════════════════════════════════════
-       KEYBOARD SHORTCUT HINT BAR
-    ══════════════════════════════════════════ */
-    .hint-bar {
-      position: fixed; bottom: 0; left: 0; right: 0;
-      padding: 6px 24px;
-      background: rgba(7,7,15,0.95);
-      border-top: 1px solid var(--border);
-      display: flex; align-items: center; gap: 20px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px; color: var(--text-muted);
-      z-index: 50; backdrop-filter: blur(10px);
-    }
-
-    .hint-bar kbd {
-      display: inline-block;
-      background: var(--surface-2);
-      border: 1px solid var(--border-h);
-      border-radius: 4px; padding: 1px 5px;
-      font-size: 9.5px; color: var(--text-mid);
-    }
-
-    .hint-sep { color: var(--border-h); }
-
-    /* ══════════════════════════════════════════
-       RESPONSIVE
-    ══════════════════════════════════════════ */
-    @media (max-width: 720px) {
-      html, body { height: auto; overflow: auto; }
-      .app {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto;
-        height: auto;
-      }
-      .player-panel { padding: 28px 20px 24px; }
-      .vinyl-wrapper { width: 195px; height: 195px; }
-      .playlist-panel { height: 420px; }
-      .pl-header { padding: 20px 20px 14px; }
-      .hint-bar { display: none; }
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solo Leveling: Advanced System Dashboard</title>
+    <!-- Google Fonts for Cyberpunk/Gamer look -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --neon-blue: #00f0ff;
+            --dark-bg: #03070d;
+            --panel-bg: rgba(6, 12, 22, 0.9);
+            --glow-shadow: 0 0 20px rgba(0, 240, 255, 0.45);
+            --border-glow: 1px solid rgba(0, 240, 255, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(8, 20, 38, 0.9) 0%, rgba(2, 4, 8, 1) 100%),
+                linear-gradient(rgba(0, 240, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 240, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 30px 30px, 30px 30px;
+            color: #ffffff;
+            font-family: 'Rajdhani', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+            transition: filter 0.1s ease;
+        }
+
+        /* Screen Shake for Level Up */
+        .shake {
+            animation: screenShake 0.6s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes screenShake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+
+        /* Direct Edit Interactive Indicators */
+        [contenteditable="true"] {
+            outline: none;
+            position: relative;
+            cursor: pointer;
+            border-bottom: 1px dashed transparent;
+            transition: all 0.2s;
+        }
+
+        [contenteditable="true"]:hover {
+            border-bottom-color: var(--neon-blue);
+            background: rgba(0, 240, 255, 0.05);
+            border-radius: 3px;
+        }
+
+        [contenteditable="true"]:focus {
+            border-bottom-style: solid;
+            border-bottom-color: var(--neon-blue);
+            background: rgba(0, 240, 255, 0.1);
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.2);
+        }
+
+        /* Highly Professional Cinematic Level Up Animation Overlay */
+        .levelup-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0.9) 30%, rgba(0, 15, 30, 0.95) 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s cubic-bezier(0.1, 0.8, 0.3, 1);
+        }
+
+        .levelup-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        /* Flashbang White Effect */
+        .flash-bang {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+            opacity: 0;
+            z-index: 10000;
+            pointer-events: none;
+        }
+
+        .flash-bang.active {
+            animation: flashAnimation 0.8s ease-out forwards;
+        }
+
+        @keyframes flashAnimation {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        .rune-circle {
+            position: absolute;
+            width: 450px;
+            height: 450px;
+            border: 2px dashed var(--neon-blue);
+            border-radius: 50%;
+            opacity: 0;
+            transform: scale(0.5) rotate(0deg);
+            transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 35px rgba(0, 240, 255, 0.3), inset 0 0 35px rgba(0, 240, 255, 0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .levelup-overlay.active .rune-circle {
+            opacity: 0.3;
+            transform: scale(1) rotate(180deg);
+        }
+
+        .rune-circle-inner {
+            position: absolute;
+            width: 370px;
+            height: 370px;
+            border: 1px double var(--neon-blue);
+            border-radius: 50%;
+            animation: spinReverse 15s linear infinite;
+        }
+
+        @keyframes spinReverse {
+            0% { transform: rotate(360deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        .levelup-content-box {
+            text-align: center;
+            z-index: 2;
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+            transition-delay: 0.2s;
+        }
+
+        .levelup-overlay.active .levelup-content-box {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .levelup-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 5rem;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow: 
+                0 0 10px #ffffff,
+                0 0 20px var(--neon-blue),
+                0 0 40px var(--neon-blue),
+                0 0 80px var(--neon-blue);
+            letter-spacing: 12px;
+            animation: textGlow 2s infinite alternate;
+        }
+
+        .levelup-subtext {
+            font-size: 1.8rem;
+            margin-top: 15px;
+            color: #a0aec0;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        @keyframes textGlow {
+            0% { transform: scale(0.98); filter: brightness(1); }
+            100% { transform: scale(1.02); filter: brightness(1.2); }
+        }
+
+        /* Main Container Layout */
+        .system-container {
+            width: 100%;
+            max-width: 1000px;
+            background: rgba(4, 8, 15, 0.7);
+            border: var(--border-glow);
+            box-shadow: var(--glow-shadow), inset 0 0 30px rgba(0, 240, 255, 0.08);
+            border-radius: 12px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            position: relative;
+        }
+
+        /* Header Window */
+        .system-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid rgba(0, 240, 255, 0.4);
+            padding-bottom: 18px;
+            margin-bottom: 25px;
+        }
+
+        .profile-info h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            color: #ffffff;
+            text-shadow: 0 0 15px rgba(0, 240, 255, 0.6);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .profile-info p {
+            font-size: 1.2rem;
+            color: var(--neon-blue);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 3px;
+        }
+
+        .level-badge {
+            background: rgba(0, 240, 255, 0.12);
+            border: 2px solid var(--neon-blue);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+            border-radius: 8px;
+            padding: 12px 24px;
+            text-align: center;
+        }
+
+        .level-badge .lbl {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            color: #a0aec0;
+            display: block;
+            letter-spacing: 1px;
+        }
+
+        .level-badge .val {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--neon-blue);
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        /* Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Panel Common Styles */
+        .panel {
+            background: var(--panel-bg);
+            border: var(--border-glow);
+            border-radius: 8px;
+            padding: 22px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--neon-blue);
+            box-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        .panel-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.25rem;
+            color: var(--neon-blue);
+            border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+            padding-bottom: 10px;
+            margin-bottom: 18px;
+            letter-spacing: 1px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Progress Bars */
+        .status-row {
+            margin-bottom: 18px;
+        }
+
+        .status-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+            margin-bottom: 5px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .bar-container {
+            width: 100%;
+            height: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.4s cubic-bezier(0.1, 0.8, 0.3, 1);
+            box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.3);
+        }
+
+        .hp-fill { background: linear-gradient(90deg, #ff3b30, #ff9500); }
+        .mp-fill { background: linear-gradient(90deg, #007aff, #00f0ff); }
+        .exp-fill { background: linear-gradient(90deg, #4cd964, #50e3c2); box-shadow: 0 0 10px rgba(80, 227, 194, 0.5); }
+        .fatigue-fill { background: linear-gradient(90deg, #ffcc00, #ff3b30); }
+
+        /* Stats List */
+        .stat-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 10px 14px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 240, 255, 0.05);
+        }
+
+        .stat-name-container {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+
+        .stat-name {
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: #f7fafc;
+        }
+
+        .stat-desc {
+            font-size: 0.85rem;
+            color: #718096;
+        }
+
+        .stat-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: var(--neon-blue);
+            min-width: 40px;
+            text-align: right;
+            padding: 2px 6px;
+        }
+
+        .btn-plus {
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid var(--neon-blue);
+            color: var(--neon-blue);
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        .btn-plus.active {
+            opacity: 1;
+            pointer-events: all;
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+        }
+
+        .btn-plus.active:hover {
+            background: var(--neon-blue);
+            color: #000;
+        }
+
+        .available-points {
+            font-size: 0.9rem;
+            background: rgba(0, 240, 255, 0.1);
+            padding: 2px 10px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+        }
+
+        /* Custom Action Add Buttons */
+        .btn-add-skill {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            color: var(--neon-blue);
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-add-skill:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        /* Quests Window */
+        .quest-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .quest-item.completed {
+            border-color: rgba(76, 217, 100, 0.3);
+            background: rgba(76, 217, 100, 0.03);
+            opacity: 0.6;
+        }
+
+        .quest-details h4 {
+            font-size: 1.1rem;
+            color: #ffffff;
+        }
+
+        .quest-details p {
+            font-size: 0.85rem;
+            color: var(--neon-blue);
+        }
+
+        .btn-quest {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(0, 122, 255, 0.2));
+            border: 1px solid var(--neon-blue);
+            color: #ffffff;
+            padding: 6px 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            font-family: 'Rajdhani', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-quest:hover {
+            box-shadow: 0 0 10px var(--neon-blue);
+            transform: translateY(-1px);
+        }
+
+        .btn-quest:disabled {
+            background: rgba(255, 255, 255, 0.05) !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
+            color: #718096 !important;
+            cursor: not-allowed;
+            box-shadow: none !important;
+            transform: none !important;
+        }
+
+        /* Skills Delete Button */
+        .skill-header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+
+        .btn-delete-skill {
+            background: transparent;
+            border: none;
+            color: #ff3b30;
+            font-size: 1.1rem;
+            cursor: pointer;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+        }
+
+        .btn-delete-skill:hover {
+            opacity: 1;
+        }
+
+        /* Action Buttons Bottom */
+        .action-container {
+            margin-top: 25px;
+            display: flex;
+            gap: 15px;
+            justify-content: flex-end;
+        }
+
+        .btn-main {
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid var(--neon-blue);
+            color: var(--neon-blue);
+            padding: 12px 24px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-main:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        .btn-danger {
+            border-color: #ff3b30;
+            color: #ff3b30;
+        }
+
+        .btn-danger:hover {
+            background: #ff3b30;
+            color: #fff;
+            box-shadow: 0 0 15px #ff3b30;
+        }
+
+        /* Alerts Display Log */
+        .system-logs {
+            margin-top: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 240, 255, 0.15);
+            border-radius: 6px;
+            padding: 12px 15px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            color: #a0aec0;
+            height: 80px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            border-left: 2px solid var(--neon-blue);
+            padding-left: 10px;
+        }
+    </style>
 </head>
 <body>
 
-<!-- Hidden audio element -->
-<audio id="audioEl"></audio>
+    <!-- Flash Screen White Flash Element -->
+    <div class="flash-bang" id="flashBang"></div>
 
-<!-- Hidden file inputs -->
-<input type="file" id="fileInput"   accept=".mp3,.wav,.ogg,.flac,.aac,.m4a,.opus" multiple style="display:none">
-<input type="file" id="folderInput" accept=".mp3,.wav,.ogg,.flac,.aac,.m4a,.opus" webkitdirectory multiple style="display:none">
-
-<!-- Toast notification -->
-<div class="toast" id="toast"></div>
-
-<!-- Drag & drop overlay -->
-<div class="drop-overlay" id="dropOverlay">
-  <i class="fa-solid fa-record-vinyl"></i>
-  <p>Drop your audio files here</p>
-</div>
-
-<!-- Main app -->
-<div class="app">
-
-  <!-- ═══════════ PLAYER PANEL ═══════════ -->
-  <div class="player-panel">
-    <div class="wordmark">Noir · Player</div>
-
-    <!-- Vinyl disc -->
-    <div class="vinyl-wrapper">
-      <div class="vinyl" id="vinyl">
-        <div class="vinyl-center" id="vinylLabel">♪</div>
-      </div>
-      <div class="tonearm" id="tonearm">
-        <div class="tonearm-pivot"></div>
-        <div class="tonearm-body">
-          <div class="tonearm-head"></div>
+    <!-- Level Up Cinematic Modal Window -->
+    <div class="levelup-overlay" id="levelUpOverlay">
+        <div class="rune-circle">
+            <div class="rune-circle-inner"></div>
         </div>
-      </div>
-    </div>
-
-    <!-- Track info -->
-    <div class="track-info">
-      <div class="track-title" id="trackTitle">No track loaded</div>
-      <div class="track-meta"  id="trackMeta">— · —</div>
-    </div>
-
-    <!-- Visualizer canvas -->
-    <div class="viz-wrap">
-      <canvas id="vizCanvas"></canvas>
-    </div>
-
-    <!-- Progress bar -->
-    <div class="progress-section">
-      <div class="progress-times">
-        <span id="timeElapsed">0:00</span>
-        <span id="timeDuration">0:00</span>
-      </div>
-      <div class="progress-track" id="progressTrack">
-        <div class="progress-fill" id="progressFill"></div>
-      </div>
-    </div>
-
-    <!-- Playback controls -->
-    <div class="controls">
-      <button class="ctrl sm" id="shuffleBtn" title="Shuffle (S)">
-        <i class="fa-solid fa-shuffle"></i>
-      </button>
-      <button class="ctrl md" id="prevBtn" title="Previous (Shift+←)">
-        <i class="fa-solid fa-backward-step"></i>
-      </button>
-      <button class="ctrl play" id="playBtn" title="Play / Pause (Space)">
-        <i class="fa-solid fa-play" id="playIcon"></i>
-      </button>
-      <button class="ctrl md" id="nextBtn" title="Next (Shift+→)">
-        <i class="fa-solid fa-forward-step"></i>
-      </button>
-      <button class="ctrl sm" id="repeatBtn" title="Repeat (R)" data-repeat="none">
-        <i class="fa-solid fa-repeat" id="repeatIcon"></i>
-        <div class="repeat-one-dot"></div>
-      </button>
-    </div>
-
-    <!-- Volume -->
-    <div class="volume-row">
-      <button class="ctrl vol" id="muteBtn" title="Mute (M)">
-        <i class="fa-solid fa-volume-high" id="volIcon"></i>
-      </button>
-      <input type="range" class="vol-slider" id="volSlider" min="0" max="1" step="0.01" value="1">
-    </div>
-  </div>
-
-  <!-- ═══════════ PLAYLIST PANEL ═══════════ -->
-  <div class="playlist-panel">
-    <div class="pl-header">
-      <div class="pl-header-left">
-        <div class="pl-title">Queue</div>
-        <div class="pl-count" id="plCount">0 tracks</div>
-      </div>
-      <div class="pl-header-actions">
-        <button class="action-btn ghost" id="clearBtn" title="Clear all">
-          <i class="fa-solid fa-trash-can"></i> Clear
-        </button>
-        <button class="action-btn ghost" id="folderBtn">
-          <i class="fa-solid fa-folder"></i> Folder
-        </button>
-        <button class="action-btn primary" id="loadBtn">
-          <i class="fa-solid fa-plus"></i> Add Files
-        </button>
-      </div>
-    </div>
-
-    <div class="pl-list" id="plList">
-      <!-- Populated by JS -->
-    </div>
-  </div>
-</div>
-
-<!-- Keyboard hint bar -->
-<div class="hint-bar">
-  <span><kbd>Space</kbd> play/pause</span>
-  <span class="hint-sep">·</span>
-  <span><kbd>Shift+←/→</kbd> prev/next</span>
-  <span class="hint-sep">·</span>
-  <span><kbd>←/→</kbd> seek 5s</span>
-  <span class="hint-sep">·</span>
-  <span><kbd>↑/↓</kbd> volume</span>
-  <span class="hint-sep">·</span>
-  <span><kbd>M</kbd> mute</span>
-  <span class="hint-sep">·</span>
-  <span><kbd>S</kbd> shuffle</span>
-  <span class="hint-sep">·</span>
-  <span><kbd>R</kbd> repeat</span>
-</div>
-
-
-<script>
-/* ════════════════════════════════════════════
-   STATE
-════════════════════════════════════════════ */
-let playlist    = [];   // [{name, url, ext}]
-let currentIdx  = -1;
-let isPlaying   = false;
-let isShuffle   = false;
-let repeatMode  = 'none';   // 'none' | 'all' | 'one'
-let isMuted     = false;
-let prevVol     = 1;
-
-// Audio API
-const audio = document.getElementById('audioEl');
-
-// Visualizer
-let audioCtx  = null;
-let analyser  = null;
-let rafId     = null;
-let fakePhase = 0;
-const canvas  = document.getElementById('vizCanvas');
-const ctx2d   = canvas.getContext('2d');
-
-/* ════════════════════════════════════════════
-   DOM REFS
-════════════════════════════════════════════ */
-const $  = id => document.getElementById(id);
-
-const fileInput    = $('fileInput');
-const folderInput  = $('folderInput');
-const loadBtn      = $('loadBtn');
-const folderBtn    = $('folderBtn');
-const clearBtn     = $('clearBtn');
-const playBtn      = $('playBtn');
-const playIcon     = $('playIcon');
-const prevBtn      = $('prevBtn');
-const nextBtn      = $('nextBtn');
-const shuffleBtn   = $('shuffleBtn');
-const repeatBtn    = $('repeatBtn');
-const repeatIcon   = $('repeatIcon');
-const muteBtn      = $('muteBtn');
-const volSlider    = $('volSlider');
-const volIcon      = $('volIcon');
-const progressTrack = $('progressTrack');
-const progressFill  = $('progressFill');
-const timeElapsed  = $('timeElapsed');
-const timeDuration = $('timeDuration');
-const trackTitle   = $('trackTitle');
-const trackMeta    = $('trackMeta');
-const vinylEl      = $('vinyl');
-const vinylLabel   = $('vinylLabel');
-const tonearm      = $('tonearm');
-const plList       = $('plList');
-const plCount      = $('plCount');
-const toastEl      = $('toast');
-const dropOverlay  = $('dropOverlay');
-
-/* ════════════════════════════════════════════
-   UTILITIES
-════════════════════════════════════════════ */
-function fmt(secs) {
-  if (!isFinite(secs) || secs < 0) return '0:00';
-  const m = Math.floor(secs / 60);
-  const s = Math.floor(secs % 60).toString().padStart(2, '0');
-  return `${m}:${s}`;
-}
-
-function stripExt(name) {
-  return name.replace(/\.[^.]+$/, '');
-}
-
-function getExt(name) {
-  const m = name.match(/\.([^.]+)$/);
-  return m ? m[1].toUpperCase() : '?';
-}
-
-let toastTimer = null;
-function toast(msg) {
-  toastEl.textContent = msg;
-  toastEl.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
-}
-
-/* ════════════════════════════════════════════
-   FILE LOADING
-════════════════════════════════════════════ */
-loadBtn.addEventListener('click',   () => fileInput.click());
-folderBtn.addEventListener('click', () => folderInput.click());
-
-function handleFiles(files) {
-  const AUDIO_RE = /\.(mp3|wav|ogg|flac|aac|m4a|opus)$/i;
-  const supported = files.filter(f => AUDIO_RE.test(f.name));
-  const skipped   = files.length - supported.length;
-
-  if (skipped > 0) toast(`${skipped} unsupported file(s) skipped`);
-  if (supported.length === 0) { toast('No supported audio files found'); return; }
-
-  let added = 0;
-  supported.forEach(file => {
-    if (!playlist.find(p => p.name === file.name)) {
-      playlist.push({ name: file.name, url: URL.createObjectURL(file), ext: getExt(file.name) });
-      added++;
-    }
-  });
-
-  if (added === 0) { toast('All files already in queue'); return; }
-
-  toast(`${added} track${added !== 1 ? 's' : ''} added`);
-  renderPlaylist();
-  if (currentIdx === -1) loadTrack(0, false);
-}
-
-fileInput.addEventListener('change',   e => { handleFiles(Array.from(e.target.files)); fileInput.value = ''; });
-folderInput.addEventListener('change', e => { handleFiles(Array.from(e.target.files)); folderInput.value = ''; });
-
-clearBtn.addEventListener('click', () => {
-  if (playlist.length === 0) return;
-  playlist.forEach(t => URL.revokeObjectURL(t.url));
-  playlist = [];
-  currentIdx = -1;
-  stopPlayback();
-  renderPlaylist();
-  toast('Queue cleared');
-});
-
-/* ════════════════════════════════════════════
-   RENDER PLAYLIST
-════════════════════════════════════════════ */
-function renderPlaylist() {
-  plCount.textContent = `${playlist.length} track${playlist.length !== 1 ? 's' : ''}`;
-  plList.innerHTML = '';
-
-  if (playlist.length === 0) {
-    plList.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-icon"><i class="fa-solid fa-compact-disc"></i></div>
-        <h3>Queue is empty</h3>
-        <p>Click <strong>Add Files</strong> or <strong>Folder</strong>, or drag & drop audio files anywhere on this page.</p>
-        <div class="empty-shortcuts">
-          <div class="shortcut-row"><kbd>Space</kbd> play / pause</div>
-          <div class="shortcut-row"><kbd>Shift+←/→</kbd> prev / next track</div>
-          <div class="shortcut-row"><kbd>←/→</kbd> seek 5 seconds</div>
+        <div class="levelup-content-box">
+            <div class="levelup-text">LEVEL UP!</div>
+            <div class="levelup-subtext">You have broken the matrix and evolved. +5 Stat Points.</div>
         </div>
-      </div>`;
-    return;
-  }
-
-  playlist.forEach((track, i) => {
-    const isActive = i === currentIdx;
-    const div = document.createElement('div');
-    div.className = `pl-item${isActive ? ' active' : ''}`;
-    div.dataset.idx = i;
-
-    const thumbContent = isActive
-      ? `<div class="eq${!isPlaying ? ' paused' : ''}"><span></span><span></span><span></span><span></span><span></span></div>`
-      : `<i class="fa-solid fa-music"></i>`;
-
-    div.innerHTML = `
-      <div class="pl-num">${isActive ? '' : (i + 1)}</div>
-      <div class="pl-thumb">${thumbContent}</div>
-      <div class="pl-info">
-        <div class="pl-name">${escHtml(stripExt(track.name))}</div>
-        <div class="pl-ext">${track.ext}</div>
-      </div>
-      <button class="pl-remove" title="Remove" tabindex="-1">
-        <i class="fa-solid fa-xmark"></i>
-      </button>`;
-
-    div.addEventListener('click', e => {
-      if (e.target.closest('.pl-remove')) { removeTrack(i); return; }
-      loadTrack(i, true);
-    });
-
-    plList.appendChild(div);
-  });
-
-  // Scroll active item into view
-  const active = plList.querySelector('.pl-item.active');
-  if (active) active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-}
-
-function escHtml(str) {
-  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function removeTrack(idx) {
-  URL.revokeObjectURL(playlist[idx].url);
-  playlist.splice(idx, 1);
-
-  if (playlist.length === 0) {
-    currentIdx = -1;
-    stopPlayback();
-  } else if (idx === currentIdx) {
-    currentIdx = Math.min(idx, playlist.length - 1);
-    loadTrack(currentIdx, isPlaying);
-  } else if (idx < currentIdx) {
-    currentIdx--;
-  }
-  renderPlaylist();
-}
-
-/* ════════════════════════════════════════════
-   PLAYBACK CORE
-════════════════════════════════════════════ */
-function loadTrack(idx, autoPlay) {
-  if (idx < 0 || idx >= playlist.length) return;
-  currentIdx = idx;
-  const track = playlist[idx];
-
-  audio.src = track.url;
-  audio.load();
-
-  const name = stripExt(track.name);
-  trackTitle.textContent = name;
-  trackMeta.textContent  = `${track.ext} · Track ${idx + 1} of ${playlist.length}`;
-  vinylLabel.textContent = name.charAt(0).toUpperCase() || '♪';
-
-  progressFill.style.width = '0%';
-  timeElapsed.textContent  = '0:00';
-  timeDuration.textContent = '0:00';
-
-  renderPlaylist();
-
-  if (autoPlay) {
-    audio.play()
-      .then(() => setPlaying(true))
-      .catch(err => { toast('Playback error: ' + err.message); setPlaying(false); });
-  } else {
-    setPlaying(false);
-  }
-}
-
-function setPlaying(state) {
-  isPlaying = state;
-  playIcon.className = state ? 'fa-solid fa-pause' : 'fa-solid fa-play';
-
-  if (state) {
-    vinylEl.classList.add('spinning');
-    tonearm.classList.add('engaged');
-    initAudioCtx();
-    startViz();
-  } else {
-    vinylEl.classList.remove('spinning');
-    tonearm.classList.remove('engaged');
-    stopViz();
-  }
-
-  // Sync EQ animation
-  const eq = plList.querySelector('.eq');
-  if (eq) eq.classList.toggle('paused', !state);
-}
-
-function stopPlayback() {
-  audio.pause();
-  audio.src = '';
-  setPlaying(false);
-  trackTitle.textContent = 'No track loaded';
-  trackMeta.textContent  = '— · —';
-  vinylLabel.textContent = '♪';
-  progressFill.style.width = '0%';
-  timeElapsed.textContent  = '0:00';
-  timeDuration.textContent = '0:00';
-}
-
-/* ════════════════════════════════════════════
-   CONTROLS
-════════════════════════════════════════════ */
-playBtn.addEventListener('click', togglePlay);
-
-function togglePlay() {
-  if (playlist.length === 0) { fileInput.click(); return; }
-  if (currentIdx === -1)     { loadTrack(0, true); return; }
-
-  if (isPlaying) {
-    audio.pause();
-    setPlaying(false);
-  } else {
-    audio.play()
-      .then(() => setPlaying(true))
-      .catch(e => toast(e.message));
-  }
-}
-
-prevBtn.addEventListener('click', playPrev);
-nextBtn.addEventListener('click', () => playNext(true));
-
-function playPrev() {
-  if (playlist.length === 0) return;
-  // If > 3s in, restart; else go to previous
-  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
-
-  const idx = isShuffle
-    ? randIdx()
-    : ((currentIdx - 1) + playlist.length) % playlist.length;
-
-  loadTrack(idx, true);
-}
-
-function playNext(userForced) {
-  if (playlist.length === 0) return;
-
-  if (repeatMode === 'one' && !userForced) {
-    audio.currentTime = 0;
-    audio.play().catch(()=>{});
-    return;
-  }
-
-  let next;
-  if (isShuffle) {
-    next = randIdx();
-  } else {
-    next = currentIdx + 1;
-    if (next >= playlist.length) {
-      if (repeatMode === 'all') next = 0;
-      else { stopPlayback(); return; }
-    }
-  }
-  loadTrack(next, true);
-}
-
-function randIdx() {
-  if (playlist.length <= 1) return 0;
-  let r;
-  do { r = Math.floor(Math.random() * playlist.length); } while (r === currentIdx);
-  return r;
-}
-
-audio.addEventListener('ended', () => playNext(false));
-
-audio.addEventListener('error', () => {
-  toast('Error loading audio file');
-  setPlaying(false);
-});
-
-/* ── Shuffle ── */
-shuffleBtn.addEventListener('click', () => {
-  isShuffle = !isShuffle;
-  shuffleBtn.classList.toggle('active', isShuffle);
-  toast(isShuffle ? 'Shuffle on' : 'Shuffle off');
-});
-
-/* ── Repeat ── */
-repeatBtn.addEventListener('click', () => {
-  const modes = ['none', 'all', 'one'];
-  const i = modes.indexOf(repeatMode);
-  repeatMode = modes[(i + 1) % 3];
-
-  repeatBtn.setAttribute('data-repeat', repeatMode);
-  repeatBtn.classList.toggle('active', repeatMode !== 'none');
-
-  const labels = { none: 'fa-solid fa-repeat', all: 'fa-solid fa-repeat', one: 'fa-solid fa-rotate-right' };
-  repeatIcon.className = labels[repeatMode];
-
-  const msgs = { none: 'Repeat off', all: 'Repeat all', one: 'Repeat one' };
-  toast(msgs[repeatMode]);
-});
-
-/* ════════════════════════════════════════════
-   PROGRESS / SEEK
-════════════════════════════════════════════ */
-audio.addEventListener('timeupdate', () => {
-  if (!audio.duration) return;
-  const pct = (audio.currentTime / audio.duration) * 100;
-  progressFill.style.width = pct + '%';
-  timeElapsed.textContent  = fmt(audio.currentTime);
-});
-
-audio.addEventListener('loadedmetadata', () => {
-  timeDuration.textContent = fmt(audio.duration);
-});
-
-function seekTo(clientX) {
-  if (!audio.duration) return;
-  const rect = progressTrack.getBoundingClientRect();
-  const x    = Math.max(0, Math.min(clientX - rect.left, rect.width));
-  audio.currentTime = (x / rect.width) * audio.duration;
-}
-
-let isDragging = false;
-
-progressTrack.addEventListener('mousedown', e => {
-  isDragging = true;
-  seekTo(e.clientX);
-});
-
-document.addEventListener('mousemove', e => {
-  if (!isDragging || !audio.duration) return;
-  const rect = progressTrack.getBoundingClientRect();
-  const x    = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-  progressFill.style.width = ((x / rect.width) * 100) + '%';
-  timeElapsed.textContent  = fmt((x / rect.width) * audio.duration);
-});
-
-document.addEventListener('mouseup', e => {
-  if (!isDragging) return;
-  isDragging = false;
-  seekTo(e.clientX);
-});
-
-// Touch support
-progressTrack.addEventListener('touchstart', e => {
-  isDragging = true;
-  seekTo(e.touches[0].clientX);
-}, { passive: true });
-
-document.addEventListener('touchmove', e => {
-  if (!isDragging || !audio.duration) return;
-  const rect = progressTrack.getBoundingClientRect();
-  const x    = Math.max(0, Math.min(e.touches[0].clientX - rect.left, rect.width));
-  progressFill.style.width = ((x / rect.width) * 100) + '%';
-  timeElapsed.textContent  = fmt((x / rect.width) * audio.duration);
-}, { passive: true });
-
-document.addEventListener('touchend', e => {
-  if (!isDragging) return;
-  isDragging = false;
-  if (!audio.duration) return;
-  const rect = progressTrack.getBoundingClientRect();
-  const x    = e.changedTouches[0].clientX;
-  seekTo(x);
-});
-
-/* ════════════════════════════════════════════
-   VOLUME
-════════════════════════════════════════════ */
-volSlider.addEventListener('input', () => {
-  const v  = parseFloat(volSlider.value);
-  audio.volume = v;
-  isMuted = v === 0;
-  if (v > 0) prevVol = v;
-  updateVolIcon();
-});
-
-muteBtn.addEventListener('click', () => {
-  isMuted = !isMuted;
-  if (isMuted) {
-    prevVol = audio.volume > 0 ? audio.volume : prevVol;
-    audio.volume    = 0;
-    volSlider.value = 0;
-  } else {
-    audio.volume    = prevVol;
-    volSlider.value = prevVol;
-  }
-  updateVolIcon();
-});
-
-function updateVolIcon() {
-  const v = audio.volume;
-  if (v === 0 || isMuted)  volIcon.className = 'fa-solid fa-volume-xmark';
-  else if (v < 0.4)        volIcon.className = 'fa-solid fa-volume-off';
-  else if (v < 0.7)        volIcon.className = 'fa-solid fa-volume-low';
-  else                     volIcon.className = 'fa-solid fa-volume-high';
-}
-
-/* ════════════════════════════════════════════
-   VISUALIZER
-════════════════════════════════════════════ */
-function initAudioCtx() {
-  if (audioCtx) {
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return;
-  }
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    analyser  = audioCtx.createAnalyser();
-    analyser.fftSize = 128;
-    analyser.smoothingTimeConstant = 0.78;
-    const src = audioCtx.createMediaElementSource(audio);
-    src.connect(analyser);
-    analyser.connect(audioCtx.destination);
-  } catch (e) {
-    console.warn('AudioContext unavailable:', e);
-    audioCtx = null;
-  }
-}
-
-function resizeCanvas() {
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width  = canvas.offsetWidth  * dpr;
-  canvas.height = canvas.offsetHeight * dpr;
-}
-
-function startViz() {
-  cancelAnimationFrame(rafId);
-  resizeCanvas();
-  if (analyser) drawAnalyser(); else drawFake();
-}
-
-function stopViz() {
-  cancelAnimationFrame(rafId);
-  rafId = null;
-  resizeCanvas();
-  ctx2d.clearRect(0, 0, canvas.width, canvas.height);
-}
-
-function drawAnalyser() {
-  const data   = new Uint8Array(analyser.frequencyBinCount);
-  const W = canvas.width, H = canvas.height;
-  const bars = Math.min(data.length, 48);
-  const bw   = (W / bars) * 0.6;
-  const gap  = (W / bars) * 0.4;
-
-  function frame() {
-    rafId = requestAnimationFrame(frame);
-    if (!isPlaying) return;
-
-    analyser.getByteFrequencyData(data);
-    ctx2d.clearRect(0, 0, W, H);
-
-    for (let i = 0; i < bars; i++) {
-      const ratio = data[i] / 255;
-      const bh    = Math.max(2, ratio * H * 0.9);
-      const x     = i * (bw + gap);
-      const y     = H - bh;
-
-      const grad = ctx2d.createLinearGradient(0, H, 0, y);
-      grad.addColorStop(0,   '#d4a843');
-      grad.addColorStop(0.5, 'rgba(212,168,67,0.6)');
-      grad.addColorStop(1,   'rgba(212,168,67,0.08)');
-
-      ctx2d.fillStyle = grad;
-      ctx2d.beginPath();
-      if (ctx2d.roundRect) ctx2d.roundRect(x, y, bw, bh, 2);
-      else ctx2d.rect(x, y, bw, bh);
-      ctx2d.fill();
-    }
-  }
-  frame();
-}
-
-function drawFake() {
-  const W = canvas.width, H = canvas.height;
-  const bars = 36;
-  const bw   = (W / bars) * 0.58;
-  const gap  = (W / bars) * 0.42;
-
-  function frame() {
-    rafId = requestAnimationFrame(frame);
-    if (!isPlaying) { ctx2d.clearRect(0,0,W,H); return; }
-
-    fakePhase += 0.04;
-    ctx2d.clearRect(0, 0, W, H);
-
-    for (let i = 0; i < bars; i++) {
-      const ratio = 0.25
-        + 0.45 * Math.abs(Math.sin(fakePhase + i * 0.38))
-        + 0.18 * Math.abs(Math.sin(fakePhase * 1.9 + i * 0.22));
-      const bh = ratio * H * 0.85;
-      const x  = i * (bw + gap);
-      const y  = H - bh;
-
-      const grad = ctx2d.createLinearGradient(0, H, 0, y);
-      grad.addColorStop(0, '#d4a843');
-      grad.addColorStop(1, 'rgba(212,168,67,0.06)');
-
-      ctx2d.fillStyle = grad;
-      ctx2d.beginPath();
-      if (ctx2d.roundRect) ctx2d.roundRect(x, y, bw, bh, 2);
-      else ctx2d.rect(x, y, bw, bh);
-      ctx2d.fill();
-    }
-  }
-  frame();
-}
-
-window.addEventListener('resize', () => {
-  resizeCanvas();
-  if (isPlaying) startViz();
-});
-
-/* ════════════════════════════════════════════
-   KEYBOARD SHORTCUTS
-════════════════════════════════════════════ */
-document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-
-  switch (e.code) {
-    case 'Space':
-      e.preventDefault();
-      togglePlay();
-      break;
-
-    case 'ArrowRight':
-      e.preventDefault();
-      if (e.shiftKey) nextBtn.click();
-      else if (audio.duration) audio.currentTime = Math.min(audio.currentTime + 5, audio.duration);
-      break;
-
-    case 'ArrowLeft':
-      e.preventDefault();
-      if (e.shiftKey) prevBtn.click();
-      else if (audio.duration) audio.currentTime = Math.max(audio.currentTime - 5, 0);
-      break;
-
-    case 'ArrowUp':
-      e.preventDefault();
-      volSlider.value = Math.min(1, parseFloat(volSlider.value) + 0.05);
-      volSlider.dispatchEvent(new Event('input'));
-      break;
-
-    case 'ArrowDown':
-      e.preventDefault();
-      volSlider.value = Math.max(0, parseFloat(volSlider.value) - 0.05);
-      volSlider.dispatchEvent(new Event('input'));
-      break;
-
-    case 'KeyM': muteBtn.click();   break;
-    case 'KeyS': shuffleBtn.click(); break;
-    case 'KeyR': repeatBtn.click();  break;
-  }
-});
-
-/* ════════════════════════════════════════════
-   DRAG & DROP
-════════════════════════════════════════════ */
-let dragCount = 0;
-
-document.addEventListener('dragenter', e => {
-  e.preventDefault();
-  dragCount++;
-  dropOverlay.classList.add('visible');
-});
-
-document.addEventListener('dragleave', () => {
-  dragCount--;
-  if (dragCount <= 0) { dragCount = 0; dropOverlay.classList.remove('visible'); }
-});
-
-document.addEventListener('dragover',  e => e.preventDefault());
-
-document.addEventListener('drop', e => {
-  e.preventDefault();
-  dragCount = 0;
-  dropOverlay.classList.remove('visible');
-
-  const files = Array.from(e.dataTransfer.files);
-  if (files.length === 0) return;
-  handleFiles(files);
-});
-
-/* ════════════════════════════════════════════
-   INIT
-════════════════════════════════════════════ */
-renderPlaylist();
-resizeCanvas();
-</script>
+    </div>
+
+    <div class="system-container" id="mainContainer">
+        
+        <!-- Header -->
+        <div class="system-header">
+            <div class="profile-info">
+                <!-- Name & Class made fully Editable -->
+                <h1 id="playerName" contenteditable="true" onblur="saveProfile()">SAHIL</h1>
+                <p id="playerClass" contenteditable="true" onblur="saveProfile()">CLASS: SHADOW CREATOR (RANK E)</p>
+            </div>
+            <div class="level-badge">
+                <span class="lbl">Level</span>
+                <span class="val" id="levelVal">1</span>
+            </div>
+        </div>
+
+        <!-- Two Column Dashboard Grid -->
+        <div class="dashboard-grid">
+            
+            <!-- Column 1: Status & Stats -->
+            <div style="display: flex; flex-direction: column; gap: 25px;">
+                
+                <!-- Status Bars Panel -->
+                <div class="panel">
+                    <div class="panel-title">STATUS WINDOW</div>
+                    
+                    <!-- HP -->
+                    <div class="status-row">
+                        <div class="status-label">
+                            <span>HP (Health Points)</span>
+                            <span id="hpTxt">100 / 100</span>
+                        </div>
+                        <div class="bar-container">
+                            <div class="bar-fill hp-fill" id="hpBar"></div>
+                        </div>
+                    </div>
+
+                    <!-- MP -->
+                    <div class="status-row">
+                        <div class="status-label">
+                            <span>MP (Mana Points)</span>
+                            <span id="mpTxt">100 / 100</span>
+                        </div>
+                        <div class="bar-container">
+                            <div class="bar-fill mp-fill" id="mpBar"></div>
+                        </div>
+                    </div>
+
+                    <!-- EXP -->
+                    <div class="status-row">
+                        <div class="status-label">
+                            <span>EXP (Experience)</span>
+                            <span id="expTxt">0 / 100</span>
+                        </div>
+                        <div class="bar-container">
+                            <div class="bar-fill exp-fill" id="expBar"></div>
+                        </div>
+                    </div>
+
+                    <!-- Fatigue -->
+                    <div class="status-row">
+                        <div class="status-label">
+                            <span>FATIGUE</span>
+                            <span id="fatigueTxt">0 / 100</span>
+                        </div>
+                        <div class="bar-container">
+                            <div class="bar-fill fatigue-fill" id="fatigueBar"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Attributes Stats Panel (Allows manual number editing) -->
+                <div class="panel">
+                    <div class="panel-title">
+                        <span>ATTRIBUTES (Click value to manual-edit)</span>
+                        <span class="available-points" id="pointsDisplay">Stat Points: 0</span>
+                    </div>
+                    
+                    <div class="stat-list">
+                        <!-- STR -->
+                        <div class="stat-item">
+                            <div class="stat-name-container">
+                                <span class="stat-name">STRENGTH (STR)</span>
+                                <span class="stat-desc">Physical power and fitness.</span>
+                            </div>
+                            <div class="stat-controls">
+                                <span class="stat-value" id="strVal" contenteditable="true" onblur="manualStatEdit('str', this)">10</span>
+                                <button class="btn-plus" onclick="upgradeStat('str')" id="strBtn">+</button>
+                            </div>
+                        </div>
+
+                        <!-- AGI -->
+                        <div class="stat-item">
+                            <div class="stat-name-container">
+                                <span class="stat-name">AGILITY (AGI)</span>
+                                <span class="stat-desc">Speed and reflexes.</span>
+                            </div>
+                            <div class="stat-controls">
+                                <span class="stat-value" id="agiVal" contenteditable="true" onblur="manualStatEdit('agi', this)">10</span>
+                                <button class="btn-plus" onclick="upgradeStat('agi')" id="agiBtn">+</button>
+                            </div>
+                        </div>
+
+                        <!-- VIT -->
+                        <div class="stat-item">
+                            <div class="stat-name-container">
+                                <span class="stat-name">VITALITY (VIT)</span>
+                                <span class="stat-desc">Stamina and recovery.</span>
+                            </div>
+                            <div class="stat-controls">
+                                <span class="stat-value" id="vitVal" contenteditable="true" onblur="manualStatEdit('vit', this)">10</span>
+                                <button class="btn-plus" onclick="upgradeStat('vit')" id="vitBtn">+</button>
+                            </div>
+                        </div>
+
+                        <!-- INT -->
+                        <div class="stat-item">
+                            <div class="stat-name-container">
+                                <span class="stat-name">INTELLIGENCE (INT)</span>
+                                <span class="stat-desc">Memory and creative focus.</span>
+                            </div>
+                            <div class="stat-controls">
+                                <span class="stat-value" id="intVal" contenteditable="true" onblur="manualStatEdit('int', this)">10</span>
+                                <button class="btn-plus" onclick="upgradeStat('int')" id="intBtn">+</button>
+                            </div>
+                        </div>
+
+                        <!-- SEN -->
+                        <div class="stat-item">
+                            <div class="stat-name-container">
+                                <span class="stat-name">SENSE (SEN)</span>
+                                <span class="stat-desc">Design aesthetics and alertness.</span>
+                            </div>
+                            <div class="stat-controls">
+                                <span class="stat-value" id="senVal" contenteditable="true" onblur="manualStatEdit('sen', this)">10</span>
+                                <button class="btn-plus" onclick="upgradeStat('sen')" id="senBtn">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Column 2: Quests & Custom Skills -->
+            <div style="display: flex; flex-direction: column; gap: 25px;">
+                
+                <!-- Quests Panel -->
+                <div class="panel">
+                    <div class="panel-title">DAILY ACTIVE QUESTS</div>
+                    
+                    <div id="questList">
+                        <!-- Quest 1 -->
+                        <div class="quest-item" id="q1">
+                            <div class="quest-details">
+                                <h4>Workout Session</h4>
+                                <p>Gain: +40 EXP | Fatigue: +20 | Cost: -10 MP</p>
+                            </div>
+                            <button class="btn-quest" onclick="completeQuest('q1', 40, 20, 10)">Complete</button>
+                        </div>
+
+                        <!-- Quest 2 -->
+                        <div class="quest-item" id="q2">
+                            <div class="quest-details">
+                                <h4>Deep Work Study</h4>
+                                <p>Gain: +60 EXP | Fatigue: +25 | Cost: -20 MP</p>
+                            </div>
+                            <button class="btn-quest" onclick="completeQuest('q2', 60, 25, 20)">Complete</button>
+                        </div>
+
+                        <!-- Quest 3 -->
+                        <div class="quest-item" id="q3">
+                            <div class="quest-details">
+                                <h4>Graphic Design/Code Practice</h4>
+                                <p>Gain: +80 EXP | Fatigue: +30 | Cost: -30 MP</p>
+                            </div>
+                            <button class="btn-quest" onclick="completeQuest('q3', 80, 30, 30)">Complete</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Skills Panel with Creation System -->
+                <div class="panel">
+                    <div class="panel-title">
+                        <span>ACTIVE SKILLS</span>
+                        <button class="btn-add-skill" onclick="addNewSkill()">[+ Add Skill]</button>
+                    </div>
+                    <div class="stat-list" id="skillsContainer">
+                        <!-- Generated Dynamically -->
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- System Alerts Console Log -->
+        <div class="system-logs" id="sysLogs">
+            <div class="log-entry">System loaded. Welcome back, Monarch.</div>
+        </div>
+
+        <!-- Footer Control Buttons -->
+        <div class="action-container">
+            <button class="btn-main" onclick="restSystem()">REST (Reset Fatigue & MP)</button>
+            <button class="btn-main btn-danger" onclick="resetAllData()">Wipe Memory (Reset System)</button>
+        </div>
+
+    </div>
+
+    <script>
+        // Default Stats state
+        const defaultState = {
+            playerName: "SAHIL",
+            playerClass: "CLASS: SHADOW CREATOR (RANK E)",
+            level: 1,
+            exp: 0,
+            maxExp: 100,
+            hp: 100,
+            mp: 100,
+            fatigue: 0,
+            statPoints: 0,
+            stats: {
+                str: 10,
+                agi: 10,
+                vit: 10,
+                int: 10,
+                sen: 10
+            },
+            completedQuests: {
+                q1: false,
+                q2: false,
+                q3: false
+            },
+            skills: [
+                { id: "s1", name: "[Aesthetic Eye - Lv. Max]", desc: "Gives ultimate vision in photo editing & layout UI." },
+                { id: "s2", name: "[Limitless Mind - Lv. 1]", desc: "Unlocks when user levels up beyond normal human capability." }
+            ]
+        };
+
+        let state = {};
+
+        // Load game data
+        function loadGame() {
+            const saved = localStorage.getItem('soloLevelingSaveV2');
+            if (saved) {
+                state = JSON.parse(saved);
+            } else {
+                state = JSON.parse(JSON.stringify(defaultState));
+            }
+            updateUI();
+        }
+
+        // Save game data
+        function saveGame() {
+            localStorage.setItem('soloLevelingSaveV2', JSON.stringify(state));
+        }
+
+        // Professional Sound Generator (Using Web Audio API)
+        function playCinematicSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                
+                // 1. Digital High Ding (System chime)
+                const oscHigh = ctx.createOscillator();
+                const gainHigh = ctx.createGain();
+                oscHigh.type = 'sine';
+                oscHigh.frequency.setValueAtTime(987.77, now); // B5
+                oscHigh.frequency.exponentialRampToValueAtTime(1975.53, now + 0.35); // B6
+                gainHigh.gain.setValueAtTime(0.2, now);
+                gainHigh.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                oscHigh.connect(gainHigh);
+                gainHigh.connect(ctx.destination);
+                oscHigh.start(now);
+                oscHigh.stop(now + 0.5);
+
+                // 2. Heavy Cinematic Sub-Bass Drop (Shockwave sound)
+                const oscBass = ctx.createOscillator();
+                const gainBass = ctx.createGain();
+                oscBass.type = 'triangle';
+                oscBass.frequency.setValueAtTime(120, now);
+                oscBass.frequency.exponentialRampToValueAtTime(35, now + 1.5);
+                gainBass.gain.setValueAtTime(0.5, now);
+                gainBass.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+                oscBass.connect(gainBass);
+                gainBass.connect(ctx.destination);
+                oscBass.start(now);
+                oscBass.stop(now + 1.5);
+
+            } catch (e) {
+                console.log("Audio contexts blocked or not supported by browser security policy.");
+            }
+        }
+
+        // Profile save handler
+        function saveProfile() {
+            state.playerName = document.getElementById('playerName').innerText.trim();
+            state.playerClass = document.getElementById('playerClass').innerText.trim();
+            saveGame();
+            addLog(`Profile updated: ${state.playerName} | ${state.playerClass}`);
+        }
+
+        // Attributes Manual Override Edit
+        function manualStatEdit(statKey, element) {
+            const newVal = parseInt(element.innerText.trim(), 10);
+            if (!isNaN(newVal) && newVal >= 0) {
+                state.stats[statKey] = newVal;
+                addLog(`Manually set ${statKey.toUpperCase()} to ${newVal}.`);
+                saveGame();
+            } else {
+                element.innerText = state.stats[statKey];
+                alert("Please enter a valid number!");
+            }
+            updateUI();
+        }
+
+        // Upgrade attribute via Level points
+        function upgradeStat(statName) {
+            if (state.statPoints > 0) {
+                state.stats[statName]++;
+                state.statPoints--;
+                addLog(`Point allocated. ${statName.toUpperCase()} upgraded to ${state.stats[statName]}.`);
+                updateUI();
+                saveGame();
+            }
+        }
+
+        // Dynamic Skills Builder Engine
+        function renderSkills() {
+            const container = document.getElementById('skillsContainer');
+            container.innerHTML = '';
+            
+            state.skills.forEach((skill, idx) => {
+                const item = document.createElement('div');
+                item.className = 'stat-item';
+                item.innerHTML = `
+                    <div class="stat-name-container">
+                        <div class="skill-header-flex">
+                            <span class="stat-name" contenteditable="true" onblur="saveSkillEdit('${skill.id}', this, 'name')" style="color: #4cd964;">${skill.name}</span>
+                            <button class="btn-delete-skill" onclick="deleteSkill('${skill.id}')">✕</button>
+                        </div>
+                        <span class="stat-desc" contenteditable="true" onblur="saveSkillEdit('${skill.id}', this, 'desc')">${skill.desc}</span>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function addNewSkill() {
+            const newId = "skill_" + Date.now();
+            state.skills.push({
+                id: newId,
+                name: "[Click to Rename Skill]",
+                desc: "Click to write skill description."
+            });
+            addLog("System: New custom skill slot created.");
+            renderSkills();
+            saveGame();
+        }
+
+        function saveSkillEdit(id, element, field) {
+            const skill = state.skills.find(s => s.id === id);
+            if (skill) {
+                skill[field] = element.innerText.trim();
+                saveGame();
+            }
+        }
+
+        function deleteSkill(id) {
+            if (confirm("Do you want to delete this skill?")) {
+                state.skills = state.skills.filter(s => s.id !== id);
+                addLog("System: Skill slot erased.");
+                renderSkills();
+                saveGame();
+            }
+        }
+
+        // Quest Completion Mechanism
+        function completeQuest(questId, expReward, fatigueCost, mpCost) {
+            if (state.fatigue + fatigueCost > 100) {
+                addLog("[WARNING]: Fatigue too high! Complete physical recovery (REST) required.");
+                alert("Fatigue level very high! Rest before taking on more quests.");
+                return;
+            }
+            if (state.mp < mpCost) {
+                addLog("[WARNING]: Out of MP! Insufficient focus to execute work.");
+                alert("Not enough MP! Perform REST to regenerate.");
+                return;
+            }
+
+            state.fatigue += fatigueCost;
+            state.mp -= mpCost;
+            state.completedQuests[questId] = true;
+            addLog(`Quest accomplished. Gained +${expReward} EXP. (Fatigue: +${fatigueCost}, MP: -${mpCost})`);
+
+            addExp(expReward);
+            updateUI();
+            saveGame();
+        }
+
+        // Unlimited Scale EXP Level Engine
+        function addExp(amount) {
+            state.exp += amount;
+            
+            while (state.exp >= state.maxExp) {
+                state.exp -= state.maxExp;
+                state.level++;
+                state.statPoints += 5;
+
+                // Infinite scale complexity coefficient
+                state.maxExp = state.level * 100; 
+
+                triggerLevelUpAnimation();
+                addLog(`[SYSTEM MESSAGE]: LIMIT BROKEN! You leveled up to ${state.level}. +5 points rewarded.`);
+            }
+        }
+
+        // High Professional level up visuals & system sound chime
+        function triggerLevelUpAnimation() {
+            // 1. Play Dynamic Cybernetic Chime SFX
+            playCinematicSound();
+
+            // 2. White Flashbang overlay
+            const flash = document.getElementById('flashBang');
+            flash.classList.add('active');
+            setTimeout(() => { flash.classList.remove('active'); }, 800);
+
+            // 3. Screen Shake shockwave simulation
+            const container = document.getElementById('mainContainer');
+            container.classList.add('shake');
+            setTimeout(() => { container.classList.remove('shake'); }, 1200);
+
+            // 4. Rotating Runic Circle and glowing overlay popup
+            const overlay = document.getElementById('levelUpOverlay');
+            overlay.classList.add('active');
+            setTimeout(() => { overlay.classList.remove('active'); }, 3200);
+        }
+
+        // System refresh recovery cycles
+        function restSystem() {
+            state.fatigue = 0;
+            state.mp = 100;
+            state.hp = 100;
+            state.completedQuests.q1 = false;
+            state.completedQuests.q2 = false;
+            state.completedQuests.q3 = false;
+
+            addLog("[SYSTEM CYCLE]: Recovery completed. Exhaustion cleared. Quests reset.");
+            updateUI();
+            saveGame();
+        }
+
+        // UI rendering calculations
+        function updateUI() {
+            // Profile Strings
+            document.getElementById('playerName').innerText = state.playerName;
+            document.getElementById('playerClass').innerText = state.playerClass;
+
+            // Level value
+            document.getElementById('levelVal').innerText = state.level;
+
+            // Dynamic Bars
+            updateBar('hpBar', 'hpTxt', state.hp, 100);
+            updateBar('mpBar', 'mpTxt', state.mp, 100);
+            updateBar('expBar', 'expTxt', state.exp, state.maxExp);
+            updateBar('fatigueBar', 'fatigueTxt', state.fatigue, 100);
+
+            // Attributes
+            document.getElementById('strVal').innerText = state.stats.str;
+            document.getElementById('agiVal').innerText = state.stats.agi;
+            document.getElementById('vitVal').innerText = state.stats.vit;
+            document.getElementById('intVal').innerText = state.stats.int;
+            document.getElementById('senVal').innerText = state.stats.sen;
+
+            document.getElementById('pointsDisplay').innerText = `Stat Points: ${state.statPoints}`;
+
+            // Upgrade points state switches
+            const plusBtns = ['strBtn', 'agiBtn', 'vitBtn', 'intBtn', 'senBtn'];
+            plusBtns.forEach(btnId => {
+                const btn = document.getElementById(btnId);
+                if (state.statPoints > 0) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            // Active Quest trackers
+            manageQuestUI('q1');
+            manageQuestUI('q2');
+            manageQuestUI('q3');
+
+            // Render Dynamic Skills
+            renderSkills();
+        }
+
+        function updateBar(barId, txtId, current, max) {
+            const pct = Math.min((current / max) * 100, 100);
+            document.getElementById(barId).style.width = `${pct}%`;
+            document.getElementById(txtId).innerText = `${current} / ${max}`;
+        }
+
+        function manageQuestUI(questId) {
+            const qBox = document.getElementById(questId);
+            const btn = qBox.querySelector('.btn-quest');
+            if (state.completedQuests[questId]) {
+                qBox.classList.add('completed');
+                btn.disabled = true;
+                btn.innerText = "DONE";
+            } else {
+                qBox.classList.remove('completed');
+                btn.disabled = false;
+                btn.innerText = "Complete";
+            }
+        }
+
+        function addLog(msg) {
+            const logs = document.getElementById('sysLogs');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerText = msg;
+            logs.appendChild(entry);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function resetAllData() {
+            if (confirm("Memory wipe process started. All attributes and levels will go back to zero. Continue?")) {
+                localStorage.removeItem('soloLevelingSaveV2');
+                state = JSON.parse(JSON.stringify(defaultState));
+                addLog("[SYSTEM SHUTDOWN]: All variables cleared. System reset to baseline.");
+                updateUI();
+            }
+        }
+
+        window.onload = loadGame;
+    </script>
 </body>
 </html>
